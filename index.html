@@ -563,9 +563,9 @@
         return;
       }
       try {
-        log('알버트 AI 검색 중...');
+        log('주변 BLE 기기 전체 검색 중...');
         const device = await navigator.bluetooth.requestDevice({
-          filters: [{ services: [SERVICE_UUID] }, { namePrefix: 'ALBERT' }],
+          acceptAllDevices: true,
           optionalServices: [SERVICE_UUID],
         });
         device.addEventListener('gattserverdisconnected', () => {
