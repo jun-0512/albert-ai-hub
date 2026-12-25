@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>알버트 AI 컨트롤 허브</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --ink: #16181d;
+      --muted: #667085;
+      --line: #e4e7ec;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: 32px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #94a3b8; display: inline-block; }
+    .dot.on { background: var(--ok); box-shadow: 0 0 0 4px rgba(22,163,74,0.18); }
+    button, input, select { font: inherit; }
+    .btn {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn.danger { background: #fef2f2; color: var(--bad); border-color: #fecaca; }
+    .btn.ok { background: #f0fdf4; color: var(--ok); border-color: #bbf7d0; }
+    .wrap { max-width: 680px; margin: 0 auto; padding: 14px 14px 0; }
+    .status-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .stat .k { font-size: 11px; color: var(--muted); }
+    .stat .v { font-size: 15px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: #e9edf5;
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+    .tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 9px 4px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .tab.active { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card h3 { margin: 0 0 10px; font-size: 15px; }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      max-width: 280px;
+      margin: 8px auto;
+    }
+    .dpad button {
+      height: 62px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: var(--accent-soft);
+      font-size: 22px;
+      font-weight: 800;
+      user-select: none;
+      touch-action: none;
+    }
+    .dpad button.stop { background: #fef2f2; color: var(--bad); border-color: #fecaca; font-size: 14px; }
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 110px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .chip {
+      padding: 10px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .range-wrap { display: flex; align-items: center; gap: 10px; }
+    input[type=range] { flex: 1; }
+    video, canvas {
+      width: 100%;
+      border-radius: 12px;
+      background: #0f172a;
+      display: block;
+    }
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      margin: 6px 0 0;
+    }
+    .warnbox {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      overflow-x: auto;
+      max-height: 150px;
+      margin: 8px 0 0;
+    }
+    label.small { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
+    input[type=text], input[type=color] {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+    }
+    input[type=color] { padding: 3px; height: 40px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="connDot" class="dot"></span>
+      <span>🤖 알버트 AI 허브</span>
+    </div>
+    <button id="connBtn" class="btn primary">BLE 연결</button>
+  </header>
+
+  <div class="wrap">
+    <div id="envWarn" class="warnbox" style="display:none;"></div>
+
+    <div class="status-strip">
+      <div class="stat"><div class="k">배터리</div><div id="stBat" class="v">-</div></div>
+      <div class="stat"><div class="k">좌 근접</div><div id="stProxL" class="v">-</div></div>
+      <div class="stat"><div class="k">우 근접</div><div id="stProxR" class="v">-</div></div>
+      <div class="stat"><div class="k">조도</div><div id="stLight" class="v">-</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="rc">🎮 리모컨</button>
+      <button class="tab" data-tab="cam">📷 따라오기</button>
+      <button class="tab" data-tab="play">🧸 놀이</button>
+      <button class="tab" data-tab="patrol">🏠 순찰</button>
+    </div>
+
+    <!-- TAB 1: RC + Autonomous Obstacle Avoidance -->
+    <section id="tab-rc" class="panel active">
+      <div class="card">
+        <h3>방향 조종</h3>
+        <div class="dpad">
+          <div></div>
+          <button data-drive="fwd">▲</button>
+          <div></div>
+          <button data-drive="left">◀</button>
+          <button data-drive="stop" class="stop">정지</button>
+          <button data-drive="right">▶</button>
+          <div></div>
+          <button data-drive="back">▼</button>
+          <div></div>
+        </div>
+        <div class="range-wrap" style="margin-top:10px;">
+          <span style="font-size:12px;color:var(--muted);font-weight:700;">속도</span>
+          <input id="speedRange" type="range" min="15" max="100" value="45" />
+          <span id="speedVal" style="font-weight:800;font-size:13px;width:36px;text-align:right;">45</span>
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <button id="autoAvoidBtn" class="btn">🧠 자율 장애물 피하기 OFF</button>
+        </div>
+        <p class="note">누르고 있는 동안 주행하고 손을 떼면 멈춰요. 자율 모드는 좌·우 근접 센서가 40을 넘으면 방향을 틀어요.</p>
+      </div>
+
+      <div class="card">
+        <h3>눈 & 마이크 LED · 효과음</h3>
+        <div class="grid3" style="margin-bottom:10px;">
+          <div>
+            <label class="small">왼쪽 눈</label>
+            <input id="eyeL" type="color" value="#2563eb" />
+          </div>
+          <div>
+            <label class="small">오른쪽 눈</label>
+            <input id="eyeR" type="color" value="#2563eb" />
+          </div>
+          <div>
+            <label class="small">마이크 LED</label>
+            <input id="micLed" type="color" value="#22c55e" />
+          </div>
+        </div>
+        <div class="grid3">
+          <button class="chip" data-sound="0x01">🔔 삐</button>
+          <button class="chip" data-sound="0x05">🎲 랜덤삐</button>
+          <button class="chip" data-sound="0x10">🚨 사이렌</button>
+          <button class="chip" data-sound="0x20">🚗 엔진</button>
+          <button class="chip" data-sound="0x30">🤖 로봇</button>
+          <button class="chip" data-sound="0x00">🔇 끄기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Camera tracking -->
+    <section id="tab-cam" class="panel">
+      <div class="card">
+        <h3>폰 카메라 움직임 따라오기</h3>
+        <video id="camVideo" autoplay playsinline muted style="display:none;"></video>
+        <canvas id="camCanvas" width="160" height="120"></canvas>
+        <div class="row" style="margin-top:10px;">
+          <button id="camStartBtn" class="btn primary">카메라 켜기</button>
+          <button id="camFollowBtn" class="btn" disabled>추적 OFF</button>
+        </div>
+        <div class="range-wrap" style="margin-top:10px;">
+          <span style="font-size:12px;color:var(--muted);font-weight:700;">민감도</span>
+          <input id="camThresh" type="range" min="15" max="80" value="35" />
+          <span id="camInfo" style="font-size:12px;color:var(--muted);width:72px;text-align:right;">대기</span>
+        </div>
+        <p class="note">폰을 알버트 앞에 세워 두고 손짓하면 움직임의 좌·중·우 위치를 계산해 바퀴를 돌려요.</p>
+      </div>
+    </section>
+
+    <!-- TAB 3: Play & Emotion presets -->
+    <section id="tab-play" class="panel">
+      <div class="card">
+        <h3>놀이 & 감정 표현</h3>
+        <div class="grid2">
+          <button class="btn ok" data-mood="happy">😄 기뻐요</button>
+          <button class="btn danger" data-mood="angry">😡 으르렁</button>
+          <button class="btn" data-mood="sleepy">😴 졸려요</button>
+          <button class="btn primary" data-mood="police">🚨 출동!</button>
+          <button class="btn" data-mood="dance">💃 춤추기</button>
+          <button class="btn" data-mood="rainbow">🌈 무지개 눈</button>
+        </div>
+        <p class="note">감정 버튼을 누르면 눈 색상 + 소리 + 짧은 움직임이 한 번에 실행돼요.</p>
+      </div>
+
+      <div class="card">
+        <h3>🎵 간단 멜로디 & 부저</h3>
+        <div class="grid3">
+          <button class="chip" data-note="60">도</button>
+          <button class="chip" data-note="62">레</button>
+          <button class="chip" data-note="64">미</button>
+          <button class="chip" data-note="65">파</button>
+          <button class="chip" data-note="67">솔</button>
+          <button class="chip" data-note="69">라</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Patrol & Sensor Monitor -->
+    <section id="tab-patrol" class="panel">
+      <div class="card">
+        <h3>🏠 집 안 순찰 & 센서 모니터</h3>
+        <div class="grid2" style="margin-bottom:10px;">
+          <button id="patrolBtn" class="btn primary">순찰 시작</button>
+          <button id="stopAllBtn" class="btn danger">전체 정지</button>
+        </div>
+        <div class="stat" style="text-align:left;padding:12px;">
+          <div class="k">실시간 상태</div>
+          <div id="sensorDetail" style="font-size:13px;margin-top:4px;line-height:1.5;">BLE 연결 전</div>
+        </div>
+        <div style="margin-top:10px;">
+          <label class="small">Home Assistant 웹훅 URL (선택)</label>
+          <input id="haWebhook" type="text" placeholder="http://homeassistant.local:8123/api/webhook/..." />
+        </div>
+        <p class="note">순찰 중 근접 센서가 높으면 회피하고, 본체 터치 버튼이 눌리거나 배터리가 20% 이하가 되면 로그에 표시하고 웹훅으로 알려요.</p>
+      </div>
+
+      <div class="card">
+        <h3>🔧 BLE 진단 로그</h3>
+        <div class="row">
+          <button id="testBeepBtn" class="btn">삐 소리 테스트</button>
+          <button id="clearLogBtn" class="btn">로그 지우기</button>
+        </div>
+        <pre id="logBox">준비됨 (Service 00009001-... / Char 0000900a-...)</pre>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SERVICE_UUID = '00009001-9c80-11e3-a5e2-0800200c9a66';
+    const CHAR_UUID    = '0000900a-9c80-11e3-a5e2-0800200c9a66';
+
+    const state = {
+      device: null,
+      char: null,
+      connected: false,
+      leftWheel: 0,
+      rightWheel: 0,
+      wheelId: 0,
+      wheelPulse: 0,
+      eyeL: [37, 99, 235],
+      eyeR: [37, 99, 235],
+      micLed: [34, 197, 94],
+      soundFlag: 0,
+      soundCode: 0,
+      soundDirty: false,
+      note: 0,
+      buzzer: 0,
+      autoAvoid: false,
+      patrol: false,
+      camFollow: false,
+      txTimer: null,
+      sensor: {
+        proxL: 0, proxR: 0, light: 0, battery: null, voltage: null,
+        rssi: null, ax: 0, ay: 0, az: 0, buttons: {}
+      },
+      lastAlertTs: 0,
+    };
+
+    const $ = id => document.getElementById(id);
+    const log = msg => {
+      const box = $('logBox');
+      const ts = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+      box.textContent = `[${ts}] ${msg}\n` + box.textContent.slice(0, 2200);
+    };
+
+    if (!navigator.bluetooth) {
+      $('envWarn').style.display = 'block';
+      $('envWarn').innerHTML = '이 브라우저는 <b>Web Bluetooth</b>를 지원하지 않아요. 안드로이드 <b>Chrome</b>으로, <b>HTTPS 주소</b>(또는 localhost)에서 열어 주세요.';
+    }
+
+    function hexToRgb(hex) {
+      const n = parseInt(hex.slice(1), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    function clampInt8(v) {
+      const n = Math.max(-127, Math.min(127, Math.round(v)));
+      return n < 0 ? (n + 256) & 0xff : n & 0xff;
+    }
+
+    function calcBatteryPerc(v) {
+      if (v >= 4.11) return 100;
+      if (v >= 3.59) return Math.round((100 - 90) * (v - 3.59) / (4.11 - 3.59) + 90);
+      if (v >= 3.55) return Math.round((90 - 10) * (v - 3.55) / (3.59 - 3.55) + 10);
+      if (v >= 3.53) return Math.round(10 * (v - 3.53) / (3.55 - 3.53));
+      return 0;
+    }
+
+    function buildMotoringPacket() {
+      const buf = new Uint8Array(20);
+      buf[0] = 0x10;
+      buf[1] = clampInt8(state.leftWheel * 1.27);
+      buf[2] = clampInt8(state.rightWheel * 1.27);
+      buf[3] = state.wheelId & 0xff;
+      buf[4] = (state.wheelPulse >> 8) & 0xff;
+      buf[5] = state.wheelPulse & 0xff;
+      buf[6] = state.micLed[0];
+      buf[7] = state.micLed[1];
+      buf[8] = state.micLed[2];
+      buf[9]  = state.eyeL[0];
+      buf[10] = state.eyeL[1];
+      buf[11] = state.eyeL[2];
+      buf[12] = state.eyeR[0];
+      buf[13] = state.eyeR[1];
+      buf[14] = state.eyeR[2];
+
+      let s = state.soundCode & 0x7f;
+      if (state.soundDirty) {
+        if (s > 0) state.soundFlag ^= 0x80;
+        else state.soundFlag = 0;
+        state.soundDirty = false;
+      }
+      buf[15] = s | state.soundFlag;
+      buf[16] = state.note & 0xff;
+      const bz = Math.max(0, Math.min(65535, Math.round(state.buzzer * 10)));
+      buf[17] = (bz >> 8) & 0xff;
+      buf[18] = bz & 0xff;
+      buf[19] = 0x00;
+      return buf;
+    }
+
+    let sending = false;
+    async function sendPacket() {
+      if (!state.connected || !state.char || sending) return;
+      sending = true;
+      try {
+        const pkt = buildMotoringPacket();
+        if (state.char.writeValueWithoutResponse) {
+          await state.char.writeValueWithoutResponse(pkt);
+        } else {
+          await state.char.writeValue(pkt);
+        }
+      } catch (e) {
+        log('전송 오류: ' + e.message);
+      } finally {
+        sending = false;
+      }
+    }
+
+    function playSound(code) {
+      state.soundCode = code;
+      state.soundDirty = true;
+      log(`효과음 0x${code.toString(16).padStart(2,'0')}`);
+      sendPacket();
+    }
+
+    function playNote(midi, ms = 220) {
+      state.note = midi;
+      sendPacket();
+      setTimeout(() => { state.note = 0; sendPacket(); }, ms);
+    }
+
+    function setEyes(l, r, m = state.micLed) {
+      state.eyeL = l; state.eyeR = r; state.micLed = m;
+      sendPacket();
+    }
+
+    function setWheels(l, r) {
+      state.leftWheel = l; state.rightWheel = r;
+      sendPacket();
+    }
+
+    function parseSensory(ev) {
+      const dv = ev.target.value;
+      if (dv.byteLength < 20) return;
+      const b = i => dv.getUint8(i);
+      const b0 = b(0);
+      if ((b0 >> 4) !== 1) return;
+
+      const s = state.sensor;
+      s.proxL = b(1);
+      s.proxR = b(2);
+      s.light = (b(3) << 8) | b(4);
+      const p = b(5);
+      s.buttons = {
+        play: (p >> 7) & 1,
+        back: (p >> 6) & 1,
+        mic: (p >> 2) & 1,
+        volUp: (p >> 1) & 1,
+        volDown: p & 1,
+      };
+      const i8 = v => (v > 127 ? v - 256 : v) * 64;
+      s.ax = i8(b(8));
+      s.ay = i8(b(9));
+      s.az = i8(b(10));
+      s.rssi = b(18) - 256;
+      s.voltage = (b(19) + 300) / 100.0;
+      s.battery = calcBatteryPerc(s.voltage);
+
+      $('stBat').textContent = `${s.battery}%`;
+      $('stProxL').textContent = s.proxL;
+      $('stProxR').textContent = s.proxR;
+      $('stLight').textContent = s.light;
+
+      const pressed = Object.entries(s.buttons).filter(([,v]) => v).map(([k]) => k).join(', ') || '없음';
+      $('sensorDetail').textContent =
+        `배터리 ${s.battery}% (${s.voltage.toFixed(2)}V) · RSSI ${s.rssi} dBm · 근접(${s.proxL}, ${s.proxR}) · 조도 ${s.light} · 가속도(${s.ax}, ${s.ay}, ${s.az}) · 버튼: ${pressed}`;
+
+      if (state.autoAvoid || state.patrol) runAvoidance();
+      if ((s.battery <= 20 || s.buttons.mic) && Date.now() - state.lastAlertTs > 15000) {
+        state.lastAlertTs = Date.now();
+        pushHaEvent(s.buttons.mic ? 'mic_button' : 'low_battery');
+      }
+    }
+
+    function runAvoidance() {
+      const sp = Number($('speedRange').value);
+      const { proxL, proxR } = state.sensor;
+      if (proxL > 40 || proxR > 40) {
+        setEyes([239, 68, 68], [239, 68, 68], [239, 68, 68]);
+        if (proxL >= proxR) setWheels(sp * 0.7, -sp * 0.7);
+        else setWheels(-sp * 0.7, sp * 0.7);
+      } else {
+        setEyes([34, 197, 94], [34, 197, 94], [34, 197, 94]);
+        setWheels(sp, sp);
+      }
+    }
+
+    async function pushHaEvent(reason) {
+      const url = $('haWebhook').value.trim();
+      if (!url) return;
+      try {
+        await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event: reason, sensor: state.sensor, ts: new Date().toISOString() }),
+        });
+        log(`HA 웹훅 전송(${reason})`);
+      } catch (e) {
+        log(`HA 웹훅 실패: ${e.message}`);
+      }
+    }
+
+    function stopAll() {
+      state.autoAvoid = false;
+      state.patrol = false;
+      state.camFollow = false;
+      $('autoAvoidBtn').className = 'btn';
+      $('autoAvoidBtn').textContent = '🧠 자율 장애물 피하기 OFF';
+      $('patrolBtn').className = 'btn primary';
+      $('patrolBtn').textContent = '순찰 시작';
+      $('camFollowBtn').className = 'btn';
+      $('camFollowBtn').textContent = '추적 OFF';
+      setWheels(0, 0);
+      playSound(0);
+    }
+
+    async function connectBle() {
+      if (state.connected && state.device?.gatt?.connected) {
+        stopAll();
+        state.device.gatt.disconnect();
+        return;
+      }
+      try {
+        log('알버트 AI 검색 중...');
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [SERVICE_UUID] }, { namePrefix: 'ALBERT' }],
+          optionalServices: [SERVICE_UUID],
+        });
+        device.addEventListener('gattserverdisconnected', () => {
+          state.connected = false;
+          clearInterval(state.txTimer);
+          state.txTimer = null;
+          $('connDot').classList.remove('on');
+          $('connBtn').textContent = 'BLE 연결';
+          log('연결 해제됨');
+        });
+        const server = await device.gatt.connect();
+        const svc = await server.getPrimaryService(SERVICE_UUID);
+        const chr = await svc.getCharacteristic(CHAR_UUID);
+        await chr.startNotifications();
+        chr.addEventListener('characteristicvaluechanged', parseSensory);
+
+        state.device = device;
+        state.char = chr;
+        state.connected = true;
+        $('connDot').classList.add('on');
+        $('connBtn').textContent = '연결 해제';
+        log(`연결 성공: ${device.name || 'ALBERT'}`);
+
+        state.txTimer = setInterval(sendPacket, 100);
+        setEyes([37, 99, 235], [37, 99, 235], [34, 197, 94]);
+        playSound(0x01);
+      } catch (e) {
+        log('연결 실패: ' + e.message);
+      }
+    }
+
+    $('connBtn').addEventListener('click', connectBle);
+    $('stopAllBtn').addEventListener('click', stopAll);
+    $('testBeepBtn').addEventListener('click', () => playSound(0x01));
+    $('clearLogBtn').addEventListener('click', () => { $('logBox').textContent = ''; });
+
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        $('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    $('speedRange').addEventListener('input', e => { $('speedVal').textContent = e.target.value; });
+
+    document.querySelectorAll('[data-drive]').forEach(btn => {
+      const start = e => {
+        e.preventDefault();
+        state.autoAvoid = false; state.patrol = false;
+        const sp = Number($('speedRange').value);
+        const d = btn.dataset.drive;
+        if (d === 'fwd') setWheels(sp, sp);
+        else if (d === 'back') setWheels(-sp, -sp);
+        else if (d === 'left') setWheels(-sp * 0.75, sp * 0.75);
+        else if (d === 'right') setWheels(sp * 0.75, -sp * 0.75);
+        else setWheels(0, 0);
+      };
+      const end = () => { if (!state.autoAvoid && !state.patrol && !state.camFollow) setWheels(0, 0); };
+      btn.addEventListener('pointerdown', start);
+      btn.addEventListener('pointerup', end);
+      btn.addEventListener('pointercancel', end);
+      btn.addEventListener('pointerleave', end);
+    });
+
+    $('autoAvoidBtn').addEventListener('click', () => {
+      state.autoAvoid = !state.autoAvoid;
+      if (state.autoAvoid) {
+        state.patrol = false;
+        $('autoAvoidBtn').className = 'btn ok';
+        $('autoAvoidBtn').textContent = '🧠 자율 장애물 피하기 ON';
+        log('자율 장애물 피하기 시작');
+      } else {
+        stopAll();
+      }
+    });
+
+    $('patrolBtn').addEventListener('click', () => {
+      state.patrol = !state.patrol;
+      if (state.patrol) {
+        state.autoAvoid = false;
+        $('patrolBtn').className = 'btn ok';
+        $('patrolBtn').textContent = '순찰 중 (탭해서 정지)';
+        log('집 안 순찰 시작');
+      } else {
+        stopAll();
+      }
+    });
+
+    ['eyeL', 'eyeR', 'micLed'].forEach(id => {
+      $(id).addEventListener('input', e => {
+        state[id] = hexToRgb(e.target.value);
+        sendPacket();
+      });
+    });
+
+    document.querySelectorAll('[data-sound]').forEach(btn => {
+      btn.addEventListener('click', () => playSound(parseInt(btn.dataset.sound, 16)));
+    });
+
+    document.querySelectorAll('[data-note]').forEach(btn => {
+      btn.addEventListener('click', () => playNote(Number(btn.dataset.note)));
+    });
+
+    document.querySelectorAll('[data-mood]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const m = btn.dataset.mood;
+        if (m === 'happy') {
+          setEyes([34,197,94],[34,197,94],[250,204,21]);
+          playNote(60, 120);
+          setTimeout(() => playNote(64, 120), 140);
+          setTimeout(() => playNote(67, 220), 280);
+          setWheels(35, -35); setTimeout(() => setWheels(-35, 35), 250); setTimeout(() => setWheels(0,0), 500);
+        } else if (m === 'angry') {
+          setEyes([239,68,68],[239,68,68],[239,68,68]);
+          playSound(0x20);
+          setWheels(45, 45); setTimeout(() => setWheels(-45, -45), 180); setTimeout(() => setWheels(0,0), 360);
+        } else if (m === 'sleepy') {
+          setEyes([99,102,241],[99,102,241],[59,130,246]);
+          playNote(55, 400);
+          setWheels(0, 0);
+        } else if (m === 'police') {
+          playSound(0x10);
+          let t = 0;
+          const iv = setInterval(() => {
+            setEyes(t%2 ? [239,68,68]:[37,99,235], t%2 ? [37,99,235]:[239,68,68], [255,255,255]);
+            if (++t > 8) clearInterval(iv);
+          }, 180);
+        } else if (m === 'dance') {
+          playSound(0x05);
+          setEyes([236,72,153],[56,189,248],[250,204,21]);
+          setWheels(45, -45); setTimeout(() => setWheels(-45, 45), 350);
+          setTimeout(() => setWheels(45, 45), 700); setTimeout(() => setWheels(0,0), 1000);
+        } else if (m === 'rainbow') {
+          const cols = [[239,68,68],[249,115,22],[250,204,21],[34,197,94],[37,99,235],[168,85,247]];
+          let i = 0;
+          const iv = setInterval(() => {
+            setEyes(cols[i%cols.length], cols[(i+2)%cols.length], cols[(i+4)%cols.length]);
+            if (++i >= 12) clearInterval(iv);
+          }, 180);
+        }
+      });
+    });
+
+    // Simple motion-centroid tracking for Android Chrome without external CDN
+    let prevFrame = null;
+    let camLoop = null;
+    $('camStartBtn').addEventListener('click', async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 160, height: 120 }, audio: false });
+        const v = $('camVideo');
+        v.srcObject = stream;
+        await v.play();
+        $('camFollowBtn').disabled = false;
+        $('camStartBtn').textContent = '카메라 켜짐';
+        const ctx = $('camCanvas').getContext('2d', { willReadFrequently: true });
+        if (camLoop) clearInterval(camLoop);
+        camLoop = setInterval(() => {
+          ctx.drawImage(v, 0, 0, 160, 120);
+          const img = ctx.getImageData(0, 0, 160, 120);
+          const d = img.data;
+          const th = Number($('camThresh').value);
+          if (prevFrame) {
+            let sumX = 0, cnt = 0;
+            for (let y = 0; y < 120; y += 2) {
+              for (let x = 0; x < 160; x += 2) {
+                const i = (y * 160 + x) * 4;
+                const diff = Math.abs(d[i]-prevFrame[i]) + Math.abs(d[i+1]-prevFrame[i+1]) + Math.abs(d[i+2]-prevFrame[i+2]);
+                if (diff > th * 3) { sumX += x; cnt++; }
+              }
+            }
+            if (cnt > 35) {
+              const cx = sumX / cnt;
+              ctx.fillStyle = 'rgba(34,197,94,0.85)';
+              ctx.beginPath(); ctx.arc(cx, 60, 8, 0, Math.PI * 2); ctx.fill();
+              if (state.camFollow) {
+                const sp = Number($('speedRange').value);
+                if (cx < 58) { $('camInfo').textContent = '왼쪽'; setWheels(-sp*0.65, sp*0.65); }
+                else if (cx > 102) { $('camInfo').textContent = '오른쪽'; setWheels(sp*0.65, -sp*0.65); }
+                else { $('camInfo').textContent = '정면'; setWheels(sp*0.8, sp*0.8); }
+              } else {
+                $('camInfo').textContent = `감지 ${Math.round(cx)}`;
+              }
+            } else {
+              $('camInfo').textContent = '움직임 없음';
+              if (state.camFollow) setWheels(0, 0);
+            }
+          }
+          prevFrame = new Uint8ClampedArray(d);
+        }, 120);
+        log('카메라 추적 준비 완료');
+      } catch (e) {
+        log('카메라 오류: ' + e.message);
+      }
+    });
+
+    $('camFollowBtn').addEventListener('click', () => {
+      state.camFollow = !state.camFollow;
+      $('camFollowBtn').className = state.camFollow ? 'btn ok' : 'btn';
+      $('camFollowBtn').textContent = state.camFollow ? '추적 ON' : '추적 OFF';
+      if (!state.camFollow) setWheels(0, 0);
+    });
+  </script>
+</body>
+</html>
