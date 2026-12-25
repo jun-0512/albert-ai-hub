@@ -318,6 +318,35 @@
         <p class="note">임베드가 막히면 "유튜브에서 열기"를 눌러 주세요. 춤추기는 BLE 연결 시에만 알버트가 움직여요.</p>
       </div>
 
+      <!-- v3: robot body speaker melody + beat-synced dance -->
+      <div class="card">
+        <h3>🎹 알버트 본체 연주 + 춤</h3>
+        <div class="song-grid">
+          <button class="song-btn" data-melody="shark">🦈 상어가족</button>
+          <button class="song-btn" data-melody="bear">🐻 곰 세 마리</button>
+          <button class="song-btn" data-melody="star">⭐ 작은별</button>
+          <button class="song-btn" data-melody="butterfly">🦋 나비야</button>
+          <button class="song-btn" data-melody="birthday">🎂 생일 축하</button>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div id="melodyNow" class="note" style="flex:2;margin:0;font-weight:800;color:var(--ink);">연주 대기</div>
+          <button id="melodyStopBtn" class="btn danger">⏹ 연주 멈추기</button>
+        </div>
+        <div class="range-wrap" style="margin-top:10px;">
+          <span style="font-size:12px;color:var(--muted);font-weight:700;">템포</span>
+          <div class="grid3" style="flex:1;">
+            <button class="chip" data-tempo="0.8">🐢 느리게</button>
+            <button class="chip on" data-tempo="1">🚶 보통</button>
+            <button class="chip" data-tempo="1.25">🐇 빠르게</button>
+          </div>
+        </div>
+        <div class="toggle-row">
+          <label for="melodyDanceToggle">💃 박자 맞춰 춤 (좌우 살랑 회전 + 전진/후진 + 눈·마이크 색)</label>
+          <span class="switch"><input id="melodyDanceToggle" type="checkbox" checked /><span></span></span>
+        </div>
+        <p id="melodyHint" class="note">BLE 연결 시 알버트 본체 스피커에서 직접 소리+춤이 나와요. 연결 전에는 폰 스피커로 같은 멜로디를 미리 들을 수 있어요.</p>
+      </div>
+
       <div class="card">
         <h3>🔎 직접 찾기 / YouTube 주소로 재생</h3>
         <div class="row">
@@ -345,7 +374,7 @@
 
       <div class="card">
         <h3>💡 이렇게 말해 보세요</h3>
-        <p class="note">동요: "상어가족 틀어줘", "곰세마리", "나비야", "동요 틀어"<br/>주행: "앞으로 가", "뒤로", "왼쪽", "오른쪽", "멈춰", "춤춰", "출동"<br/>눈: "빨간 눈", "파란색", "무지개", "기뻐", "화나", "졸려"<br/>놀이: "안녕", "이름이 뭐야", "몇 시야", "무슨 요일", "퀴즈", "사랑해", "고마워", "멍멍"</p>
+        <p class="note">동요: "상어가족 틀어줘", "곰세마리", "나비야", "동요 틀어"<br/>연주: "상어가족 연주해줘", "나비야 춤추면서 불러줘", "생일 축하 연주해줘", "연주 멈춰"<br/>주행: "앞으로 가", "뒤로", "왼쪽", "오른쪽", "멈춰", "춤춰", "출동"<br/>눈: "빨간 눈", "파란색", "무지개", "기뻐", "화나", "졸려"<br/>놀이: "안녕", "이름이 뭐야", "몇 시야", "무슨 요일", "퀴즈", "사랑해", "고마워", "멍멍"</p>
       </div>
 
       <details class="card">
@@ -368,7 +397,7 @@
           </div>
         </div>
         <p id="openaiStatus" class="note">저장된 키 없음 · 무료 기본 규칙 대화 사용 중</p>
-        <p class="note">키가 저장되어 있으면 OpenAI Chat Completions API로 자유 대화를 하고, GPT가 도구(동요 재생·주행·눈 색·효과음)를 스스로 호출해 알버트를 움직여요. 키가 없거나 호출에 실패하면 무료 기본 규칙 대화로 안전하게 돌아갑니다. 키는 이 기기의 브라우저 저장소에만 저장되고 어디에도 출력·전송되지 않아요(OpenAI API 호출에만 사용).</p>
+        <p class="note">키가 저장되어 있으면 OpenAI Chat Completions API로 자유 대화를 하고, GPT가 도구(동요 재생·알버트 본체 멜로디 연주+춤·주행·눈 색·효과음)를 스스로 호출해 알버트를 움직여요. 키가 없거나 호출에 실패하면 무료 기본 규칙 대화로 안전하게 돌아갑니다. 키는 이 기기의 브라우저 저장소에만 저장되고 어디에도 출력·전송되지 않아요(OpenAI API 호출에만 사용).</p>
       </details>
     </section>
 
@@ -597,16 +626,24 @@
     }
 
     let sending = false;
+    let sendAgain = false;
     async function sendPacket() {
-      if (!state.connected || !state.char || sending) return;
+      if (!state.connected || !state.char) return;
+      // A write is already in flight: remember that the state changed again and send the
+      // latest packet right after it, instead of dropping it (keeps melody notes on time).
+      if (sending) { sendAgain = true; return; }
       sending = true;
       try {
-        const pkt = buildMotoringPacket();
-        if (state.char.writeValueWithoutResponse) {
-          await state.char.writeValueWithoutResponse(pkt);
-        } else {
-          await state.char.writeValue(pkt);
-        }
+        let rounds = 0;
+        do {
+          sendAgain = false;
+          const pkt = buildMotoringPacket();
+          if (state.char.writeValueWithoutResponse) {
+            await state.char.writeValueWithoutResponse(pkt);
+          } else {
+            await state.char.writeValue(pkt);
+          }
+        } while (sendAgain && state.connected && state.char && ++rounds < 5);
       } catch (e) {
         log('전송 오류: ' + e.message);
       } finally {
@@ -621,8 +658,18 @@
       sendPacket();
     }
 
+    // Roboid NOTE byte (packet byte 16) is NOT a MIDI number: valid range 0..88 with NOTE_C_4 = 40
+    // (roboid/albert_ai.py: NOTE_A_0 = 1 ... NOTE_C_4 = 40 ... NOTE_C_8 = 88), i.e. roboid note = MIDI - 20.
+    // Packet bytes 17-18 (BUZZER) hold frequency in Hz x 10 as uint16 big-endian (0..6553.5 Hz).
+    const ROBOT_NOTE_MAX = 88;
+    function midiToNote(midi) {
+      const n = Math.round(midi) - 20;
+      return Math.max(0, Math.min(ROBOT_NOTE_MAX, n));
+    }
+
     function playNote(midi, ms = 220) {
-      state.note = midi;
+      state.buzzer = 0;
+      state.note = midiToNote(midi);
       sendPacket();
       setTimeout(() => { state.note = 0; sendPacket(); }, ms);
     }
@@ -710,6 +757,7 @@
 
     function stopAll() {
       stopDance();
+      stopMelody(true);
       state.autoAvoid = false;
       state.patrol = false;
       state.camFollow = false;
@@ -737,12 +785,14 @@
         });
         device.addEventListener('gattserverdisconnected', () => {
           stopDance();
+          stopMelody(true);
           state.connected = false;
           clearInterval(state.txTimer);
           state.txTimer = null;
           $('connDot').classList.remove('on');
           $('connBtn').textContent = 'BLE 연결';
           log('연결 해제됨');
+          updateMelodyHint();
         });
         const server = await device.gatt.connect();
         const svc = await server.getPrimaryService(SERVICE_UUID);
@@ -756,6 +806,7 @@
         $('connDot').classList.add('on');
         $('connBtn').textContent = '연결 해제';
         log(`연결 성공: ${device.name || 'ALBERT'}`);
+        updateMelodyHint();
 
         state.txTimer = setInterval(sendPacket, 100);
         setEyes([37, 99, 235], [37, 99, 235], [34, 197, 94]);
@@ -785,6 +836,7 @@
       const start = e => {
         e.preventDefault();
         stopDance();
+        stopMelody(true);
         state.autoAvoid = false; state.patrol = false;
         const sp = Number($('speedRange').value);
         const d = btn.dataset.drive;
@@ -839,12 +891,13 @@
     });
 
     document.querySelectorAll('[data-note]').forEach(btn => {
-      btn.addEventListener('click', () => playNote(Number(btn.dataset.note)));
+      btn.addEventListener('click', () => { stopMelody(true); playNote(Number(btn.dataset.note)); });
     });
 
     document.querySelectorAll('[data-mood]').forEach(btn => {
       btn.addEventListener('click', () => {
         stopDance();
+        stopMelody(true);
         const m = btn.dataset.mood;
         if (m === 'happy') {
           setEyes([34,197,94],[34,197,94],[250,204,21]);
@@ -998,6 +1051,7 @@
     // ---- songs tab ----
     function playSong(song) {
       stopDance();
+      stopMelody(true);
       currentSong = song;
       const frame = $('songFrame');
       frame.style.display = 'block';
@@ -1062,6 +1116,250 @@
     $('danceToggle').addEventListener('change', () => {
       if ($('danceToggle').checked) { if (currentSong) startDance(); }
       else stopDance();
+    });
+
+    // ============================================================
+    // v3: robot body speaker melody + beat-synced dance
+    //   Packet byte 16 (NOTE) = roboid note number 0..88, NOTE_C_4 = 40 (= MIDI - 20).
+    //   Packet bytes 17-18 (BUZZER) = frequency Hz x 10, uint16 big-endian (0..6553.5 Hz).
+    //   Like roboid note(pitch, beats): hold NOTE, then send NOTE_OFF (0) with a small tail;
+    //   keep BUZZER = 0 so the buzzer does not override the note.
+    // ============================================================
+    function rep(n, arr) {
+      const out = [];
+      for (let i = 0; i < n; i++) for (let j = 0; j < arr.length; j++) out.push([arr[j][0], arr[j][1]]);
+      return out;
+    }
+
+    // [MIDI note (0 = rest), beats]. Octave 5 (C5 = 72) keeps notes clear on the small speaker.
+    const SHARK_PHRASE = [[74,0.5],[76,0.5],[79,1],[79,0.5],[79,0.5],[79,0.5],[79,0.5],[79,0.5],[79,0.5]]; // D E G / G-G-G-G-G-G (G major 상어가족 후렴)
+    const SHARK_END = [[79,0.5],[79,0.5],[78,1.5]]; // G G F#
+    const MELODIES = [
+      { key: 'shark', title: '상어가족', emoji: '🦈', bpm: 112, notes: rep(2, rep(3, SHARK_PHRASE).concat(SHARK_END)) },
+      { key: 'bear', title: '곰 세 마리', emoji: '🐻', bpm: 112, notes: [
+        // 곰 세 마리가 한 집에 있어 / 아빠 곰 엄마 곰 애기 곰
+        [72,0.5],[72,0.5],[72,0.5],[72,0.5],[72,1], [76,0.5],[79,0.5],[79,1],[76,0.5],[72,1],
+        [79,0.5],[79,0.5],[76,1], [79,0.5],[79,0.5],[76,1], [72,0.5],[72,0.5],[72,1],
+        // 아빠 곰은 뚱뚱해 / 엄마 곰은 날씬해
+        [79,0.5],[79,0.5],[76,0.5],[72,0.5],[79,0.5],[79,0.5],[79,1],
+        [79,0.5],[79,0.5],[76,0.5],[72,0.5],[79,0.5],[79,0.5],[79,1],
+        // 애기 곰은 너무 귀여워 / 히쭉히쭉 잘한다
+        [79,0.5],[79,0.5],[76,0.5],[72,0.5],[79,0.5],[79,0.5],[79,0.5],[81,0.5],[79,1],
+        [72,0.5],[79,0.5],[72,0.5],[79,0.5],[76,0.5],[74,0.5],[72,1.5],
+      ] },
+      { key: 'star', title: '작은별', emoji: '⭐', bpm: 120, notes: [
+        // 반짝반짝 작은 별 / 아름답게 비치네 / 동쪽 하늘에서도 / 서쪽 하늘에서도 / 반짝반짝 작은 별 / 아름답게 비치네
+        [72,1],[72,1],[79,1],[79,1],[81,1],[81,1],[79,2],
+        [77,1],[77,1],[76,1],[76,1],[74,1],[74,1],[72,2],
+        [79,1],[79,1],[77,1],[77,1],[76,1],[76,1],[74,2],
+        [79,1],[79,1],[77,1],[77,1],[76,1],[76,1],[74,2],
+        [72,1],[72,1],[79,1],[79,1],[81,1],[81,1],[79,2],
+        [77,1],[77,1],[76,1],[76,1],[74,1],[74,1],[72,2],
+      ] },
+      { key: 'butterfly', title: '나비야', emoji: '🦋', bpm: 126, notes: [
+        // 나비야 나비야 이리 날아오너라
+        [79,1],[76,1],[76,1], [77,1],[74,1],[74,1], [72,0.5],[74,0.5],[76,0.5],[77,0.5],[79,1],[79,1],[79,1],
+        // 노랑나비 흰나비 춤을 추며 오너라
+        [79,0.5],[76,0.5],[76,0.5],[76,0.5], [77,1],[74,1],[74,1], [72,0.5],[76,0.5],[79,1],[79,1], [76,1],[76,1],[76,1],
+        // 봄바람에 꽃잎도 방긋방긋 웃으며
+        [74,0.5],[74,0.5],[74,0.5],[74,0.5], [74,1],[76,1],[77,1], [76,0.5],[76,0.5],[76,0.5],[76,0.5], [76,1],[77,1],[79,1],
+        // 참새도 짹짹짹 노래하며 춤춘다
+        [79,1],[76,1],[76,1], [77,1],[74,1],[74,1], [72,0.5],[76,0.5],[79,1],[79,1], [72,1],[72,1],[72,1],
+      ] },
+      { key: 'birthday', title: '생일 축하', emoji: '🎂', bpm: 108, notes: [
+        // Happy birthday to you / Happy birthday to you / Happy birthday dear friend / Happy birthday to you
+        [79,0.5],[79,0.5],[81,1],[79,1],[84,1],[83,2],
+        [79,0.5],[79,0.5],[81,1],[79,1],[86,1],[84,2],
+        [79,0.5],[79,0.5],[91,1],[88,1],[84,1],[83,1],[81,2],
+        [89,0.5],[89,0.5],[88,1],[84,1],[86,1],[84,2],
+      ] },
+    ];
+
+    const MELODY_COLORS = [[239,68,68],[249,115,22],[250,204,21],[34,197,94],[37,99,235],[236,72,153]];
+    let melodyTempo = 1;
+    let melodyRunning = null;
+    let melodySeq = 0;
+    let audioCtx = null;
+
+    function melodySong(key) {
+      return MELODIES.find(m => m.key === key) || null;
+    }
+
+    function melodyBeatMs(song) {
+      return 60000 / (song.bpm * melodyTempo);
+    }
+
+    function getAudioCtx() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+        return audioCtx;
+      } catch (e) { return null; }
+    }
+
+    // Web Audio preview of the same melody (used when BLE is not connected)
+    function previewTone(run, midi, durMs) {
+      const ctx = getAudioCtx();
+      if (!ctx || !ctx.createOscillator) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const hz = 440 * Math.pow(2, (midi - 69) / 12);
+        const dur = Math.max(0.07, durMs / 1000);
+        const t0 = ctx.currentTime + 0.01;
+        osc.type = 'triangle';
+        osc.frequency.value = hz;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.2, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.03);
+        run.oscs.push(osc);
+        osc.onended = () => { const i = run.oscs.indexOf(osc); if (i >= 0) run.oscs.splice(i, 1); };
+      } catch (e) { log('미리듣기 오류: ' + e.message); }
+    }
+
+    // Beat-synced choreography: right/left sway, forward/back, eye + mic RGB colors
+    function melodyDancePose(step) {
+      const sp = Math.max(22, Number($('speedRange').value) * 0.6);
+      const pose = step % 4;
+      if (pose === 0) { state.leftWheel = sp; state.rightWheel = -sp; }             // 오른쪽 살랑 회전
+      else if (pose === 1) { state.leftWheel = -sp; state.rightWheel = sp; }        // 왼쪽 살랑 회전
+      else if (pose === 2) { state.leftWheel = sp * 0.8; state.rightWheel = sp * 0.8; }   // 전진 리듬
+      else { state.leftWheel = -sp * 0.8; state.rightWheel = -sp * 0.8; }           // 후진 리듬
+      state.eyeL = MELODY_COLORS[step % 6];
+      state.eyeR = MELODY_COLORS[(step + 2) % 6];
+      state.micLed = MELODY_COLORS[(step + 4) % 6];
+      sendPacket();
+    }
+
+    function markMelodyButtons(key) {
+      document.querySelectorAll('[data-melody]').forEach(b => b.classList.toggle('on', b.dataset.melody === key));
+    }
+
+    function updateMelodyHint() {
+      const hint = $('melodyHint');
+      if (!hint) return;
+      hint.textContent = state.connected
+        ? 'BLE 연결됨: 알버트 본체 스피커에서 직접 소리+춤이 나와요.'
+        : 'BLE 미연결: 지금은 폰 스피커(Web Audio)로 같은 멜로디를 미리 들어요. BLE 연결 시 알버트 본체에서 직접 소리+춤이 나와요.';
+    }
+
+    function updateMelodyNow(song, idx, done) {
+      const el = $('melodyNow');
+      if (!el) return;
+      if (!song) { el.textContent = '연주 대기'; return; }
+      if (done) { el.textContent = '✅ ' + song.title + ' 연주 끝'; return; }
+      el.textContent = '🎹 ' + song.title + ' 연주 중… (' + Math.min(idx + 1, song.notes.length) + '/' + song.notes.length + '음)';
+    }
+
+    function finishMelody() {
+      const run = melodyRunning;
+      if (!run) return;
+      melodyRunning = null;
+      clearTimeout(run.timer);
+      clearTimeout(run.offTimer);
+      state.note = 0;
+      state.leftWheel = 0; state.rightWheel = 0;
+      sendPacket();
+      markMelodyButtons(null);
+      updateMelodyNow(run.song, run.song.notes.length, true);
+      if (run.dance && state.connected) setEyes([37, 99, 235], [37, 99, 235], [34, 197, 94]);
+      log('🎹 멜로디 연주 끝: ' + run.song.title);
+    }
+
+    function stopMelody(silent) {
+      const run = melodyRunning;
+      if (!run) return;
+      melodyRunning = null;
+      clearTimeout(run.timer);
+      clearTimeout(run.offTimer);
+      try {
+        for (let i = 0; i < run.oscs.length; i++) { try { run.oscs[i].stop(); } catch (e) {} }
+      } catch (e) {}
+      run.oscs.length = 0;
+      state.note = 0;
+      state.leftWheel = 0; state.rightWheel = 0;
+      sendPacket();
+      markMelodyButtons(null);
+      updateMelodyNow(null);
+      if (!silent) log('⏹ 멜로디 연주 정지');
+    }
+
+    function melodyStep(run) {
+      if (melodyRunning !== run) return;
+      const song = run.song;
+      if (run.idx >= song.notes.length) { finishMelody(); return; }
+      const beatMs = melodyBeatMs(song);
+      const pair = song.notes[run.idx];
+      const midi = pair[0];
+      const durMs = Math.max(60, pair[1] * beatMs);
+
+      // dance pose changes on every beat
+      const beatNow = Math.floor(run.beatPos + 1e-6);
+      if (run.dance && beatNow !== run.lastDanceBeat && state.connected) {
+        run.lastDanceBeat = beatNow;
+        melodyDancePose(run.danceStep);
+        run.danceStep++;
+      }
+
+      if (midi > 0) {
+        if (state.soundCode) { state.soundCode = 0; state.soundDirty = true; } // stop effects that would override notes
+        state.buzzer = 0;
+        state.note = midiToNote(midi);
+        sendPacket();
+        if (!state.connected) previewTone(run, midi, durMs * 0.82);
+        clearTimeout(run.offTimer);
+        run.offTimer = setTimeout(() => {
+          if (melodyRunning === run) { state.note = 0; sendPacket(); }
+        }, Math.max(40, durMs * 0.8));
+      }
+
+      run.beatPos += pair[1];
+      run.idx++;
+      updateMelodyNow(song, run.idx);
+      run.timer = setTimeout(() => melodyStep(run), durMs);
+    }
+
+    function playMelody(songKey, opts) {
+      opts = opts || {};
+      const song = melodySong(songKey) || MELODIES[0];
+      stopMelody(true);
+      if (currentSong) stopSong();
+      const dance = (opts.dance === undefined) ? ($('melodyDanceToggle') ? $('melodyDanceToggle').checked : true) : !!opts.dance;
+      if ($('melodyDanceToggle')) $('melodyDanceToggle').checked = dance;
+      state.autoAvoid = false; state.patrol = false; state.camFollow = false;
+      if (state.soundCode) { state.soundCode = 0; state.soundDirty = true; }
+      const run = { seq: ++melodySeq, song: song, idx: 0, beatPos: 0, lastDanceBeat: -1, danceStep: 0,
+        dance: dance, timer: null, offTimer: null, oscs: [] };
+      melodyRunning = run;
+      markMelodyButtons(song.key);
+      updateMelodyHint();
+      updateMelodyNow(song, 0);
+      log('🎹 멜로디 연주 시작: ' + song.title + (dance ? ' (+춤)' : '') + (state.connected ? '' : ' (폰 미리듣기)'));
+      melodyStep(run);
+    }
+
+    document.querySelectorAll('[data-melody]').forEach(btn => {
+      btn.addEventListener('click', () => playMelody(btn.dataset.melody));
+    });
+    $('melodyStopBtn').addEventListener('click', () => { stopMelody(); });
+    document.querySelectorAll('[data-tempo]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const v = Number(btn.dataset.tempo) || 1;
+        melodyTempo = Math.max(0.5, Math.min(2, v));
+        document.querySelectorAll('[data-tempo]').forEach(b => b.classList.toggle('on', b === btn));
+        log('템포: ×' + melodyTempo);
+      });
+    });
+    $('melodyDanceToggle').addEventListener('change', () => {
+      const on = $('melodyDanceToggle').checked;
+      if (melodyRunning) melodyRunning.dance = on;
+      if (!on && state.connected) { state.leftWheel = 0; state.rightWheel = 0; sendPacket(); }
     });
 
     // ---- talk: bubbles + TTS ----
@@ -1278,9 +1576,42 @@
 
       // 1) stop song
       if (/((노래|동요|음악).*(정지|꺼|끄|멈춰|스톱|그만))|((정지|꺼|끄|멈춰|스톱).*(노래|동요|음악))/.test(text)) {
+        stopMelody(true);
         stopSong();
         speak('노래를 멈췄어.');
         return;
+      }
+
+      // 1.5) robot body speaker melody + dance (v3)
+      if (/((연주|멜로디|피아노).*(정지|꺼|끄|멈춰|스톱|그만))|((정지|꺼|끄|멈춰|스톱|그만).*(연주|멜로디))/.test(text)) {
+        stopMelody();
+        speak('연주를 멈췄어.');
+        return;
+      }
+      const melodyHits = [
+        { re: /(상어가족|아기상어|상어|베이비샤크|babyshark)/i, key: 'shark' },
+        { re: /(곰세마리|곰세|곰3마리)/, key: 'bear' },
+        { re: /(작은별|반짝반짝|반짝별)/, key: 'star' },
+        { re: /(나비야|나비)/, key: 'butterfly' },
+        { re: /(생일축하|생일|해피버스데이|happybirthday)/i, key: 'birthday' },
+      ];
+      const melodyHit = melodyHits.find(h => h.re.test(flat));
+      const wantsMelody = /(연주|멜로디|본체|피아노|불러|노래해)/.test(text) && !/(틀어|유튜브|영상|재생)/.test(text);
+      if (wantsMelody && (melodyHit || /(연주|멜로디|피아노)/.test(text))) {
+        const msong = melodyHit ? melodySong(melodyHit.key) : MELODIES[0];
+        if (msong) {
+          let dance = $('melodyDanceToggle') ? $('melodyDanceToggle').checked : true;
+          if (/(춤|댄스|율동)/.test(text)) dance = true;
+          if (/(춤\s*(없이|빼고|말고)|춤추지\s*마|안\s*춤)/.test(text)) dance = false;
+          switchTab('songs');
+          playMelody(msong.key, { dance: dance });
+          if (state.connected) {
+            speak(msong.title + ' 멜로디를 알버트 스피커로 연주할게!' + (dance ? ' 박자에 맞춰 춤도 춰 볼게.' : ''));
+          } else {
+            speak(msong.title + ' 멜로디야. 알버트가 연결되지 않아서 폰 스피커로 먼저 들려줄게! BLE로 연결하면 알버트 본체에서 직접 연주하고 춤도 춰.');
+          }
+          return;
+        }
       }
 
       // 2) songs
@@ -1306,6 +1637,7 @@
       // 3) stop / movement
       if (/(멈춰|정지|스톱|그만)/.test(text)) {
         stopDance();
+        stopMelody(true);
         clearTimeout(driveStopTimer);
         if (state.connected) {
           state.autoAvoid = false; state.patrol = false; state.camFollow = false;
@@ -1446,12 +1778,17 @@
     const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
     const LS_KEY = 'albert_openai_key';
     const LS_MODEL = 'albert_openai_model';
-    const SYSTEM_PROMPT = '너는 가족 로봇 알버트 AI야. 아이와 가족에게 친근하고 밝은 한국어로 짧고 쉽게(보통 1~2문장) 말해. 이모지는 쓰지 마. 필요할 때만 도구(play_song, drive, set_eyes, play_sound)를 호출해 동요 재생·주행·눈 색·효과음을 실행해. 알버트가 BLE로 연결되지 않았으면 움직이거나 눈·소리를 바꿀 수 없다고 부드럽게 안내하고, 동요 재생과 대화는 계속 도와줘. 개인정보를 묻거나 저장하지 말고, 아이에게 안전하고 다정하게 대답해.';
+    const SYSTEM_PROMPT = '너는 가족 로봇 알버트 AI야. 아이와 가족에게 친근하고 밝은 한국어로 짧고 쉽게(보통 1~2문장) 말해. 이모지는 쓰지 마. 필요할 때만 도구(play_song, play_robot_melody, drive, set_eyes, play_sound)를 호출해 유튜브 동요 재생, 알버트 본체 스피커 멜로디 연주+춤, 주행·눈 색·효과음을 실행해. 알버트가 BLE로 연결되지 않았으면 움직이거나 눈·소리를 바꿀 수 없다고 부드럽게 안내하고, 동요 재생과 멜로디 미리듣기, 대화는 계속 도와줘. 개인정보를 묻거나 저장하지 말고, 아이에게 안전하고 다정하게 대답해.';
     const AI_TOOLS = [
       { type: 'function', function: {
         name: 'play_song',
         description: '유튜브 동요를 재생한다. BLE 연결 없이도 동작한다.',
         parameters: { type: 'object', properties: { song_key: { type: 'string', enum: ['shark','bear','star','butterfly','tomato','mix'], description: 'shark=상어가족, bear=곰세마리, star=작은별, butterfly=나비야, tomato=멋쟁이토마토, mix=동요연속듣기' } }, required: ['song_key'] }
+      } },
+      { type: 'function', function: {
+        name: 'play_robot_melody',
+        description: '알버트 본체 스피커로 멜로디를 연주하고 박자에 맞춰 춤춘다. BLE 연결 시 본체에서 소리+춤이 나오고, 미연결 시 폰 스피커로 같은 멜로디를 미리 재생한다.',
+        parameters: { type: 'object', properties: { song_key: { type: 'string', enum: ['shark','bear','star','butterfly','birthday'], description: 'shark=상어가족, bear=곰세마리, star=작은별, butterfly=나비야, birthday=생일축하' }, dance: { type: 'boolean', description: 'true면 박자에 맞춰 춤도 춘다. 기본 true' } }, required: ['song_key'] }
       } },
       { type: 'function', function: {
         name: 'drive',
@@ -1524,6 +1861,16 @@
         switchTab('songs');
         playSong(song);
         return { ok: true, message: song.title + ' 재생을 시작했어요.' };
+      }
+      if (name === 'play_robot_melody') {
+        const key = melodySong(args.song_key) ? args.song_key : 'shark';
+        const dance = (args.dance === undefined) ? true : !!args.dance;
+        switchTab('songs');
+        playMelody(key, { dance: dance });
+        const song = melodySong(key);
+        return { ok: true, message: state.connected
+          ? (song.title + ' 멜로디를 알버트 본체 스피커로 연주하고 춤춰요.')
+          : (song.title + ' 멜로디를 폰 스피커로 미리 재생했어요. BLE 연결 시 알버트 본체에서 직접 소리+춤이 나와요.') };
       }
       if (name === 'drive') {
         const r = driveDirection(args.direction, args.seconds);
@@ -1626,6 +1973,7 @@
       const sel = $('openaiModel');
       if (sel && m && Array.prototype.some.call(sel.options, o => o.value === m)) sel.value = m;
       updateOpenaiStatus();
+      updateMelodyHint();
     })();
   </script>
 </body>
