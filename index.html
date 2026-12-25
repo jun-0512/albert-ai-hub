@@ -74,12 +74,15 @@
     .stat .v { font-size: 15px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
     .tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
       background: #e9edf5;
       padding: 4px;
       border-radius: 14px;
       margin-bottom: 14px;
+    }
+    @media (min-width: 560px) {
+      .tabs { grid-template-columns: repeat(6, 1fr); }
     }
     .tab {
       border: 0;
@@ -87,9 +90,12 @@
       color: var(--muted);
       font-weight: 700;
       font-size: 12px;
-      padding: 9px 4px;
+      padding: 10px 4px;
       border-radius: 10px;
       cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .tab.active { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
     .panel { display: none; }
@@ -178,6 +184,82 @@
       background: #fff;
     }
     input[type=color] { padding: 3px; height: 40px; }
+    .song-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .song-btn {
+      padding: 12px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .song-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .video-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0f172a;
+    }
+    .video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .song-placeholder {
+      display: flex; align-items: center; justify-content: center;
+      height: 100%; color: #94a3b8; font-size: 13px; text-align: center; padding: 12px;
+    }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: #f8fafc; border: 1px solid var(--line); border-radius: 12px;
+      padding: 10px 12px; margin-top: 10px;
+    }
+    .toggle-row label { font-size: 13px; font-weight: 700; }
+    .switch { position: relative; width: 50px; height: 28px; flex: 0 0 50px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch span { position: absolute; inset: 0; background: #cbd5e1; border-radius: 999px; transition: .2s; cursor: pointer; }
+    .switch span::before {
+      content: ""; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px;
+      background: #fff; border-radius: 50%; transition: .2s;
+    }
+    .switch input:checked + span { background: var(--accent); }
+    .switch input:checked + span::before { transform: translateX(22px); }
+    .chat-log {
+      display: flex; flex-direction: column; gap: 8px;
+      min-height: 180px; max-height: 46vh; overflow-y: auto;
+      padding: 10px; background: #f8fafc; border: 1px solid var(--line);
+      border-radius: 12px; margin-bottom: 10px;
+    }
+    .bubble {
+      max-width: 82%; padding: 9px 12px; border-radius: 14px;
+      font-size: 13px; line-height: 1.45; word-break: break-word;
+    }
+    .bubble.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+    .bubble.albert { align-self: flex-start; background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+    .bubble.sys { align-self: center; background: transparent; color: var(--muted); font-size: 12px; padding: 4px 8px; text-align: center; }
+    .mic-btn { width: 100%; padding: 14px; font-size: 16px; border-radius: 14px; }
+    .mic-btn.listening { background: #fef2f2; color: var(--bad); border-color: #fecaca; animation: pulse 1.2s infinite; }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0.25); }
+      50% { box-shadow: 0 0 0 8px rgba(220,38,38,0); }
+    }
+    select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+    }
+    details.card summary {
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 15px;
+      list-style: none;
+    }
+    details.card summary::-webkit-details-marker { display: none; }
+    details.card summary::after { content: "▾"; float: right; color: var(--muted); }
+    details.card[open] summary::after { content: "▴"; }
+    details.card[open] summary { margin-bottom: 10px; }
   </style>
 </head>
 <body>
@@ -201,10 +283,94 @@
 
     <div class="tabs">
       <button class="tab active" data-tab="rc">🎮 리모컨</button>
+      <button class="tab" data-tab="songs">🎵 동요</button>
+      <button class="tab" data-tab="talk">🗣️ 대화</button>
       <button class="tab" data-tab="cam">📷 따라오기</button>
       <button class="tab" data-tab="play">🧸 놀이</button>
       <button class="tab" data-tab="patrol">🏠 순찰</button>
     </div>
+
+    <!-- TAB: YouTube Kids Songs -->
+    <section id="tab-songs" class="panel">
+      <div class="card">
+        <h3>🎵 유튜브 동요</h3>
+        <div class="song-grid">
+          <button class="song-btn" data-song="shark">🦈 상어가족</button>
+          <button class="song-btn" data-song="bear">🐻 곰 세 마리</button>
+          <button class="song-btn" data-song="star">⭐ 작은별</button>
+          <button class="song-btn" data-song="butterfly">🦋 나비야</button>
+          <button class="song-btn" data-song="tomato">🍅 멋쟁이 토마토</button>
+          <button class="song-btn" data-song="mix">🎶 동요 연속듣기</button>
+        </div>
+        <div class="video-frame" style="margin-top:12px;">
+          <div id="songPlaceholder" class="song-placeholder">동요 버튼을 누르면 여기에서 재생돼요</div>
+          <iframe id="songFrame" title="동요 플레이어" style="display:none;" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div id="songNow" class="note" style="flex:2;margin:0;font-weight:800;color:var(--ink);">선택한 동요 없음</div>
+          <button id="songStopBtn" class="btn danger">⏹ 노래 정지</button>
+          <a id="songOpenLink" class="btn" style="text-align:center;text-decoration:none;" href="https://www.youtube.com/" target="_blank" rel="noopener">▶ 유튜브에서 열기</a>
+        </div>
+        <div class="toggle-row">
+          <label for="danceToggle">💃 춤추며 재생 (알버트 눈 LED + 살랑 움직임)</label>
+          <span class="switch"><input id="danceToggle" type="checkbox" checked /><span></span></span>
+        </div>
+        <p class="note">임베드가 막히면 "유튜브에서 열기"를 눌러 주세요. 춤추기는 BLE 연결 시에만 알버트가 움직여요.</p>
+      </div>
+
+      <div class="card">
+        <h3>🔎 직접 찾기 / YouTube 주소로 재생</h3>
+        <div class="row">
+          <input id="songInput" type="text" placeholder="동요 제목 또는 YouTube URL / 영상 ID" style="flex:2;" />
+          <button id="songInputBtn" class="btn primary">재생 / 검색</button>
+        </div>
+        <p class="note">URL(예: https://youtu.be/영상ID)이나 11자리 영상 ID를 넣으면 바로 재생하고, 제목을 넣으면 YouTube 검색 결과를 새 탭으로 열어요.</p>
+      </div>
+    </section>
+
+    <!-- TAB: Voice Talk -->
+    <section id="tab-talk" class="panel">
+      <div class="card">
+        <h3>🗣️ 알버트와 음성 대화</h3>
+        <div id="talkLog" class="chat-log">
+          <div class="bubble albert">안녕! 나는 알버트야. 말하기 버튼을 누르고 말하거나, 아래에 직접 써서 보내 줘.</div>
+        </div>
+        <button id="talkMicBtn" class="btn primary mic-btn">🎤 말하기</button>
+        <div class="row" style="margin-top:10px;">
+          <input id="talkInput" type="text" placeholder="예: 상어가족 틀어줘 / 빨간 눈 / 몇 시야?" style="flex:2;" />
+          <button id="talkSendBtn" class="btn">보내기</button>
+        </div>
+        <p id="talkNote" class="note">안드로이드 Chrome의 음성 인식 + 내장 음성 합성(TTS)을 사용해요. API 키는 필요 없어요. 마이크가 안 되면 직접 입력해도 돼요. BLE 연결이 안 돼 있어도 동요 재생과 대화는 돼요.</p>
+      </div>
+
+      <div class="card">
+        <h3>💡 이렇게 말해 보세요</h3>
+        <p class="note">동요: "상어가족 틀어줘", "곰세마리", "나비야", "동요 틀어"<br/>주행: "앞으로 가", "뒤로", "왼쪽", "오른쪽", "멈춰", "춤춰", "출동"<br/>눈: "빨간 눈", "파란색", "무지개", "기뻐", "화나", "졸려"<br/>놀이: "안녕", "이름이 뭐야", "몇 시야", "무슨 요일", "퀴즈", "사랑해", "고마워", "멍멍"</p>
+      </div>
+
+      <details class="card">
+        <summary>🔑 OpenAI 자유 대화 설정 (선택)</summary>
+        <label class="small" for="openaiKey">OpenAI API 키 (이 브라우저 localStorage에만 저장)</label>
+        <input id="openaiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-..." />
+        <div class="grid2" style="margin-top:10px;">
+          <div>
+            <label class="small" for="openaiModel">모델</label>
+            <select id="openaiModel">
+              <option value="gpt-4o-mini">gpt-4o-mini (빠름·저비용)</option>
+              <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+              <option value="gpt-4.1-nano">gpt-4.1-nano (가장 저렴)</option>
+              <option value="gpt-4o">gpt-4o</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:8px;">
+            <button id="openaiSaveBtn" class="btn primary" style="flex:1;">저장</button>
+            <button id="openaiClearBtn" class="btn danger" style="flex:1;">키 지우기</button>
+          </div>
+        </div>
+        <p id="openaiStatus" class="note">저장된 키 없음 · 무료 기본 규칙 대화 사용 중</p>
+        <p class="note">키가 저장되어 있으면 OpenAI Chat Completions API로 자유 대화를 하고, GPT가 도구(동요 재생·주행·눈 색·효과음)를 스스로 호출해 알버트를 움직여요. 키가 없거나 호출에 실패하면 무료 기본 규칙 대화로 안전하게 돌아갑니다. 키는 이 기기의 브라우저 저장소에만 저장되고 어디에도 출력·전송되지 않아요(OpenAI API 호출에만 사용).</p>
+      </details>
+    </section>
 
     <!-- TAB 1: RC + Autonomous Obstacle Avoidance -->
     <section id="tab-rc" class="panel active">
@@ -543,6 +709,7 @@
     }
 
     function stopAll() {
+      stopDance();
       state.autoAvoid = false;
       state.patrol = false;
       state.camFollow = false;
@@ -569,6 +736,7 @@
           optionalServices: [SERVICE_UUID],
         });
         device.addEventListener('gattserverdisconnected', () => {
+          stopDance();
           state.connected = false;
           clearInterval(state.txTimer);
           state.txTimer = null;
@@ -616,6 +784,7 @@
     document.querySelectorAll('[data-drive]').forEach(btn => {
       const start = e => {
         e.preventDefault();
+        stopDance();
         state.autoAvoid = false; state.patrol = false;
         const sp = Number($('speedRange').value);
         const d = btn.dataset.drive;
@@ -633,6 +802,7 @@
     });
 
     $('autoAvoidBtn').addEventListener('click', () => {
+      stopDance();
       state.autoAvoid = !state.autoAvoid;
       if (state.autoAvoid) {
         state.patrol = false;
@@ -645,6 +815,7 @@
     });
 
     $('patrolBtn').addEventListener('click', () => {
+      stopDance();
       state.patrol = !state.patrol;
       if (state.patrol) {
         state.autoAvoid = false;
@@ -673,6 +844,7 @@
 
     document.querySelectorAll('[data-mood]').forEach(btn => {
       btn.addEventListener('click', () => {
+        stopDance();
         const m = btn.dataset.mood;
         if (m === 'happy') {
           setEyes([34,197,94],[34,197,94],[250,204,21]);
@@ -769,6 +941,692 @@
       $('camFollowBtn').textContent = state.camFollow ? '추적 ON' : '추적 OFF';
       if (!state.camFollow) setWheels(0, 0);
     });
+
+    // ============================================================
+    // v2: YouTube songs tab + voice talk tab (STT/TTS, rules, optional OpenAI)
+    // ============================================================
+    const SONGS = [
+      { key: 'shark', title: '상어가족', emoji: '🦈', id: '761ae_KDg_Q' },
+      { key: 'bear', title: '곰 세 마리', emoji: '🐻', id: 'L6_y2KvGNts' },
+      { key: 'star', title: '작은별', emoji: '⭐', id: 'tIRul7vW_b0' },
+      { key: 'butterfly', title: '나비야', emoji: '🦋', id: 'zQD9Snwshng' },
+      { key: 'tomato', title: '멋쟁이 토마토', emoji: '🍅', id: '5i-GDvqldc8' },
+      { key: 'mix', title: '동요 연속듣기', emoji: '🎶', id: 'tnbJzfhWTis' },
+    ];
+    let currentSong = null;
+    let danceTimer = null;
+    let driveStopTimer = null;
+
+    function switchTab(name) {
+      const btn = document.querySelector('.tab[data-tab="' + name + '"]');
+      if (btn) btn.click();
+    }
+
+    // ---- dance (eye LED + wiggling wheels while a song plays) ----
+    function startDance() {
+      if (danceTimer) return;
+      if (!state.connected) {
+        log('댄스: BLE 미연결이라 알버트는 춤추지 않아요 (동요는 재생 중)');
+        return;
+      }
+      const cols = [[239,68,68],[249,115,22],[250,204,21],[34,197,94],[37,99,235],[236,72,153]];
+      let i = 0;
+      const tick = () => {
+        if (!state.connected) { stopDance(); return; }
+        const sp = Math.max(22, Number($('speedRange').value) * 0.6);
+        state.eyeL = cols[i % cols.length];
+        state.eyeR = cols[(i + 2) % cols.length];
+        state.micLed = cols[(i + 4) % cols.length];
+        state.leftWheel = i % 2 ? -sp : sp;
+        state.rightWheel = i % 2 ? sp : -sp;
+        sendPacket();
+        i++;
+      };
+      tick();
+      danceTimer = setInterval(tick, 320);
+      log('💃 알버트 춤추기 시작');
+    }
+
+    function stopDance() {
+      if (!danceTimer) return;
+      clearInterval(danceTimer);
+      danceTimer = null;
+      if (state.connected) setWheels(0, 0);
+      log('춤추기 정지');
+    }
+
+    // ---- songs tab ----
+    function playSong(song) {
+      stopDance();
+      currentSong = song;
+      const frame = $('songFrame');
+      frame.style.display = 'block';
+      $('songPlaceholder').style.display = 'none';
+      frame.src = 'https://www.youtube.com/embed/' + song.id + '?autoplay=1&playsinline=1&rel=0&modestbranding=1';
+      $('songOpenLink').href = 'https://www.youtube.com/watch?v=' + song.id;
+      $('songNow').textContent = '▶ ' + song.title;
+      document.querySelectorAll('[data-song]').forEach(b => b.classList.toggle('on', b.dataset.song === song.key));
+      log('🎵 재생: ' + song.title + ' (' + song.id + ')');
+      if ($('danceToggle').checked) startDance();
+    }
+
+    function stopSong() {
+      stopDance();
+      currentSong = null;
+      const frame = $('songFrame');
+      frame.src = 'about:blank';
+      frame.style.display = 'none';
+      $('songPlaceholder').style.display = 'flex';
+      $('songNow').textContent = '선택한 동요 없음';
+      document.querySelectorAll('[data-song]').forEach(b => b.classList.remove('on'));
+      log('⏹ 노래 정지');
+    }
+
+    document.querySelectorAll('[data-song]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const song = SONGS.find(s => s.key === btn.dataset.song);
+        if (song) playSong(song);
+      });
+    });
+
+    $('songStopBtn').addEventListener('click', () => {
+      stopSong();
+      speak('노래를 멈췄어.');
+    });
+
+    function extractVideoId(text) {
+      const s = text.trim();
+      if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+      if (m) return m[1];
+      const m2 = s.match(/[?&]v=([A-Za-z0-9_-]{11})/);
+      return m2 ? m2[1] : null;
+    }
+
+    function runSongInput() {
+      const raw = $('songInput').value.trim();
+      if (!raw) return;
+      const vid = extractVideoId(raw);
+      if (vid) {
+        playSong({ key: 'custom', title: '내가 고른 동영상', emoji: '🎬', id: vid });
+        $('songInput').value = '';
+        return;
+      }
+      const url = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(raw);
+      $('songNow').textContent = '🔎 YouTube 검색: ' + raw;
+      window.open(url, '_blank', 'noopener');
+      log('🔎 YouTube 검색 열기: ' + raw);
+    }
+    $('songInputBtn').addEventListener('click', runSongInput);
+    $('songInput').addEventListener('keydown', e => { if (e.key === 'Enter') runSongInput(); });
+    $('danceToggle').addEventListener('change', () => {
+      if ($('danceToggle').checked) { if (currentSong) startDance(); }
+      else stopDance();
+    });
+
+    // ---- talk: bubbles + TTS ----
+    let koVoice = null;
+    const synth = ('speechSynthesis' in window) ? window.speechSynthesis : null;
+    function pickKoVoice() {
+      if (!synth) return;
+      const voices = synth.getVoices() || [];
+      koVoice = voices.find(v => (v.lang || '').toLowerCase() === 'ko-kr')
+        || voices.find(v => (v.lang || '').toLowerCase().indexOf('ko') === 0)
+        || null;
+    }
+    if (synth) {
+      pickKoVoice();
+      if (synth.addEventListener) synth.addEventListener('voiceschanged', pickKoVoice);
+    }
+
+    function addBubble(kind, text) {
+      const box = $('talkLog');
+      const div = document.createElement('div');
+      div.className = 'bubble ' + kind;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    function addBubbleWithClear(text) {
+      const box = $('talkLog');
+      const div = document.createElement('div');
+      div.className = 'bubble sys';
+      div.style.whiteSpace = 'pre-line';
+      div.textContent = text;
+      const b = document.createElement('button');
+      b.className = 'btn danger';
+      b.style.cssText = 'display:block;margin:8px auto 0;padding:6px 12px;font-size:12px;';
+      b.textContent = '🔑 OpenAI 키 지우기';
+      b.addEventListener('click', clearOpenaiKey);
+      div.appendChild(b);
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    function speak(text) {
+      addBubble('albert', text);
+      if (!synth) return;
+      try {
+        synth.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ko-KR';
+        if (koVoice) u.voice = koVoice;
+        u.rate = 1.02;
+        u.pitch = 1.15;
+        u.volume = 1;
+        synth.speak(u);
+      } catch (e) {
+        log('TTS 오류: ' + e.message);
+      }
+    }
+
+    // ---- speech recognition (Android Chrome built-in, no API key) ----
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    let recognition = null;
+    let listening = false;
+
+    function updateMicBtn() {
+      const b = $('talkMicBtn');
+      b.textContent = listening ? '⏹ 듣는 중… (눌러서 정지)' : '🎤 말하기';
+      b.className = listening ? 'btn danger mic-btn listening' : 'btn primary mic-btn';
+    }
+
+    function initRecognition() {
+      if (!SR) {
+        $('talkMicBtn').disabled = true;
+        $('talkNote').textContent = '이 브라우저는 음성 인식을 지원하지 않아요. 안드로이드 Chrome에서 열거나 아래 입력 칸에 직접 써서 보내 주세요. (대화와 TTS는 그대로 동작해요)';
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = 'ko-KR';
+      recognition.interimResults = false;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => { listening = true; updateMicBtn(); };
+      recognition.onresult = ev => {
+        let text = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          text += ev.results[i][0].transcript;
+        }
+        text = text.trim();
+        if (text) handleUserText(text);
+      };
+      recognition.onerror = ev => {
+        listening = false; updateMicBtn();
+        if (ev.error === 'aborted') return;
+        let msg = '음성 인식 오류: ' + ev.error;
+        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') msg = '마이크 권한이 필요해요. 주소창 왼쪽 자물쇠(또는 사이트 설정)에서 마이크를 허용해 주세요.';
+        else if (ev.error === 'no-speech') msg = '말소리가 안 들렸어요. 다시 눌러서 말해 주세요.';
+        else if (ev.error === 'network') msg = '음성 인식 서버에 연결하지 못했어요. 인터넷을 확인하거나 직접 입력해 주세요.';
+        addBubble('sys', msg);
+      };
+      recognition.onend = () => { listening = false; updateMicBtn(); };
+    }
+    initRecognition();
+
+    $('talkMicBtn').addEventListener('click', () => {
+      if (!recognition) return;
+      if (listening) {
+        try { recognition.stop(); } catch (e) {}
+        return;
+      }
+      try {
+        if (synth) synth.cancel();
+        recognition.start();
+        addBubble('sys', '듣고 있어요… 말해 주세요.');
+      } catch (e) {
+        listening = false; updateMicBtn();
+        addBubble('sys', '음성 인식을 시작하지 못했어요: ' + e.message);
+      }
+    });
+
+    function sendTalkInput() {
+      const inp = $('talkInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      handleUserText(text);
+    }
+    $('talkSendBtn').addEventListener('click', sendTalkInput);
+    $('talkInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendTalkInput(); });
+
+    // ---- robot effect helpers reused by voice commands and AI tools ----
+    function runMoodEffect(m) {
+      if (!state.connected) return;
+      if (m === 'happy') {
+        setEyes([34,197,94],[34,197,94],[250,204,21]);
+        playNote(60, 120);
+        setTimeout(() => playNote(64, 120), 140);
+        setTimeout(() => playNote(67, 220), 280);
+        setWheels(35, -35); setTimeout(() => setWheels(-35, 35), 250); setTimeout(() => setWheels(0,0), 500);
+      } else if (m === 'angry') {
+        setEyes([239,68,68],[239,68,68],[239,68,68]);
+        playSound(0x20);
+        setWheels(45, 45); setTimeout(() => setWheels(-45, -45), 180); setTimeout(() => setWheels(0,0), 360);
+      } else if (m === 'sleepy') {
+        setEyes([99,102,241],[99,102,241],[59,130,246]);
+        playNote(55, 400);
+        setWheels(0, 0);
+      } else if (m === 'police') {
+        playSound(0x10);
+        let t = 0;
+        const iv = setInterval(() => {
+          setEyes(t%2 ? [239,68,68]:[37,99,235], t%2 ? [37,99,235]:[239,68,68], [255,255,255]);
+          if (++t > 8) clearInterval(iv);
+        }, 180);
+      } else if (m === 'dance') {
+        playSound(0x05);
+        setEyes([236,72,153],[56,189,248],[250,204,21]);
+        setWheels(45, -45); setTimeout(() => setWheels(-45, 45), 350);
+        setTimeout(() => setWheels(45, 45), 700); setTimeout(() => setWheels(0,0), 1000);
+      } else if (m === 'rainbow') {
+        const cols = [[239,68,68],[249,115,22],[250,204,21],[34,197,94],[37,99,235],[168,85,247]];
+        let i = 0;
+        const iv = setInterval(() => {
+          setEyes(cols[i%cols.length], cols[(i+2)%cols.length], cols[(i+4)%cols.length]);
+          if (++i >= 12) clearInterval(iv);
+        }, 180);
+      }
+    }
+
+    function driveDirection(d, seconds) {
+      if (!state.connected) return { ok: false, message: 'BLE 미연결: 알버트가 연결되지 않아 움직이지 못해요.' };
+      stopDance();
+      clearTimeout(driveStopTimer);
+      state.autoAvoid = false; state.patrol = false; state.camFollow = false;
+      if (d === 'stop') { setWheels(0, 0); return { ok: true, message: '정지했어요.' }; }
+      if (d === 'dance') { runMoodEffect('dance'); return { ok: true, message: '춤추기 시작했어요.' }; }
+      const sec = Math.max(0.2, Math.min(8, Number(seconds) || 1.2));
+      const sp = Number($('speedRange').value);
+      if (d === 'fwd') setWheels(sp, sp);
+      else if (d === 'back') setWheels(-sp, -sp);
+      else if (d === 'left') setWheels(-sp * 0.75, sp * 0.75);
+      else if (d === 'right') setWheels(sp * 0.75, -sp * 0.75);
+      else return { ok: false, message: '알 수 없는 방향이에요.' };
+      driveStopTimer = setTimeout(() => {
+        if (!state.autoAvoid && !state.patrol && !state.camFollow) setWheels(0, 0);
+      }, sec * 1000);
+      return { ok: true, message: d + ' 방향으로 ' + sec + '초 동안 이동했어요.' };
+    }
+
+    // ---- rule-based router (works with no API key) ----
+    let pendingQuiz = null;
+
+    function needBle(action) {
+      if (state.connected) return true;
+      speak('알버트가 아직 연결되지 않았어. 위의 BLE 연결 버튼을 누르고 다시 말해 줘.');
+      log('음성 명령(' + action + '): BLE 미연결');
+      return false;
+    }
+
+    function routeTalk(raw) {
+      const text = raw.replace(/\s+/g, ' ').trim();
+      const flat = text.replace(/\s+/g, '');
+      if (!text) return;
+
+      if (pendingQuiz) {
+        const q = pendingQuiz;
+        pendingQuiz = null;
+        if (q.answer.test(flat)) { speak(q.ok); return; }
+        if (/(몰라|모르겠|패스|포기|글쎄)/.test(text)) { speak('괜찮아! ' + q.reveal + ' 다음에 또 맞혀 보자!'); return; }
+        speak('아쉽다! ' + q.reveal + ' 다음에 또 맞혀 보자!');
+        return;
+      }
+
+      // 1) stop song
+      if (/((노래|동요|음악).*(정지|꺼|끄|멈춰|스톱|그만))|((정지|꺼|끄|멈춰|스톱).*(노래|동요|음악))/.test(text)) {
+        stopSong();
+        speak('노래를 멈췄어.');
+        return;
+      }
+
+      // 2) songs
+      const songHits = [
+        { re: /(상어가족|아기상어|상어|베이비샤크|babyshark)/i, key: 'shark' },
+        { re: /(곰세마리|곰세|곰3마리)/, key: 'bear' },
+        { re: /(작은별|반짝반짝|반짝별)/, key: 'star' },
+        { re: /(나비야|나비)/, key: 'butterfly' },
+        { re: /(토마토|멋쟁이)/, key: 'tomato' },
+      ];
+      const songHit = songHits.find(h => h.re.test(flat));
+      if (songHit || /(틀어|재생|들려|불러|켜\s*줘|시작)/.test(text) || /(노래|동요|음악)/.test(text)) {
+        const song = songHit ? SONGS.find(s => s.key === songHit.key) : SONGS.find(s => s.key === 'mix');
+        if (song) {
+          switchTab('songs');
+          playSong(song);
+          const msg = song.key === 'mix' ? '인기 동요 연속 듣기 틀어줄게! 신나게 들어 보자.' : song.title + ' 틀어줄게! 같이 불러 보자.';
+          speak(msg);
+          return;
+        }
+      }
+
+      // 3) stop / movement
+      if (/(멈춰|정지|스톱|그만)/.test(text)) {
+        stopDance();
+        clearTimeout(driveStopTimer);
+        if (state.connected) {
+          state.autoAvoid = false; state.patrol = false; state.camFollow = false;
+          setWheels(0, 0);
+          speak('멈췄어!');
+        } else {
+          speak('알버트는 연결되어 있지 않지만, 멈춰야 한다는 건 알았어!');
+        }
+        return;
+      }
+
+      let dir = null;
+      if (/(뒤로|후진)/.test(text)) dir = { d: 'back', reply: '뒤로 갈게!' };
+      else if (/(왼쪽|좌회전)/.test(text)) dir = { d: 'left', reply: '왼쪽으로 돌게!' };
+      else if (/(오른쪽|우회전)/.test(text)) dir = { d: 'right', reply: '오른쪽으로 돌게!' };
+      else if (/(앞으로|전진|고고|출발)/.test(text)) dir = { d: 'fwd', reply: '앞으로 출발!' };
+      if (dir) {
+        if (!needBle('drive:' + dir.d)) return;
+        driveDirection(dir.d, 1.2);
+        speak(dir.reply);
+        return;
+      }
+
+      if (/(춤춰|춤을춰|댄스|춤\s*춰)/.test(text)) {
+        if (!needBle('춤춰')) return;
+        stopDance();
+        runMoodEffect('dance');
+        speak('신나게 춤춰 볼까? 따라와!');
+        return;
+      }
+      if (/(출동|경찰|사이렌|삐뽀삐뽀)/.test(text)) {
+        if (!needBle('출동')) return;
+        runMoodEffect('police');
+        speak('출동! 경찰 알버트가 갑니다!');
+        return;
+      }
+
+      // 4) emotions / eye LED
+      if (/(기뻐|기쁘|행복|신나|웃어|웃자)/.test(text)) {
+        if (!needBle('기뻐')) return;
+        runMoodEffect('happy');
+        speak('히히, 기뻐서 춤을 춰!');
+        return;
+      }
+      if (/(화나|화가|짜증|으르렁|화내)/.test(text)) {
+        if (!needBle('화나')) return;
+        runMoodEffect('angry');
+        speak('으르렁! 화가 났어!');
+        return;
+      }
+      if (/(졸려|졸리|잠와|잠이|자자|쿨쿨)/.test(text)) {
+        if (!needBle('졸려')) return;
+        runMoodEffect('sleepy');
+        speak('하아암... 졸려...');
+        return;
+      }
+      if (/(무지개|레인보우)/.test(text)) {
+        if (!needBle('무지개 눈')) return;
+        runMoodEffect('rainbow');
+        speak('무지개 눈! 알록달록 예쁘지?');
+        return;
+      }
+      const colorHit = [
+        { re: /(빨간|빨강|레드)/, name: '빨간색', rgb: [239, 68, 68] },
+        { re: /(파란|파랑|블루)/, name: '파란색', rgb: [37, 99, 235] },
+        { re: /(초록|그린)/, name: '초록색', rgb: [34, 197, 94] },
+        { re: /(노란|노랑|옐로)/, name: '노란색', rgb: [250, 204, 21] },
+        { re: /(분홍|핑크)/, name: '분홍색', rgb: [236, 72, 153] },
+        { re: /(보라|퍼플)/, name: '보라색', rgb: [168, 85, 247] },
+        { re: /(하얀|흰색|화이트)/, name: '하얀색', rgb: [255, 255, 255] },
+      ].find(c => c.re.test(text));
+      if (colorHit) {
+        if (!needBle(colorHit.name + ' 눈')) return;
+        setEyes(colorHit.rgb, colorHit.rgb, colorHit.rgb);
+        speak(colorHit.name + ' 눈으로 바꿨어!');
+        return;
+      }
+
+      // 5) daily / play
+      if (/(안녕|하이|헬로|반가워)/.test(text)) {
+        speak('안녕! 나는 알버트야. 오늘도 같이 신나게 놀자!');
+        return;
+      }
+      if (/(이름|누구|정체)/.test(text)) {
+        speak('내 이름은 알버트야! 너와 함께 노는 로봇 친구야.');
+        return;
+      }
+      if (/(몇\s*시|시가\s*몇|시간\s*알려|지금\s*시간)/.test(text)) {
+        const d = new Date();
+        const h = d.getHours();
+        const ampm = h < 12 ? '오전' : '오후';
+        const h12 = h % 12 === 0 ? 12 : h % 12;
+        speak('지금은 ' + ampm + ' ' + h12 + '시 ' + d.getMinutes() + '분이야.');
+        return;
+      }
+      if (/(요일|무슨\s*날|몇\s*일)/.test(text)) {
+        const d = new Date();
+        const day = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'][d.getDay()];
+        if (/몇\s*일/.test(text)) speak('오늘은 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + day + '이야.');
+        else speak('오늘은 ' + day + '이야.');
+        return;
+      }
+      if (/(퀴즈|문제|맞혀|수수께끼)/.test(text)) {
+        const quizzes = [
+          { q: '사과는 무슨 색일까요? 빨간색? 파란색?', answer: /(빨간|빨강|레드)/, reveal: '정답은 빨간색이야.', ok: '정답! 사과는 빨간색이야. 똑똑하구나!' },
+          { q: '소는 뭐라고 울까요? 멍멍? 음메?', answer: /(음메|음매)/, reveal: '정답은 음메야.', ok: '정답! 소는 음메 하고 울어.' },
+          { q: '한 해는 몇 개월일까요? 10개월? 12개월?', answer: /(12|열두|십이)/, reveal: '정답은 12개월이야.', ok: '정답! 한 해는 12개월이야.' },
+          { q: '무지개는 몇 가지 색일까요? 세 가지? 일곱 가지?', answer: /(일곱|7|칠)/, reveal: '정답은 일곱 가지야.', ok: '정답! 무지개는 일곱 가지 색이야.' },
+        ];
+        pendingQuiz = quizzes[Math.floor(Math.random() * quizzes.length)];
+        speak('퀴즈! ' + pendingQuiz.q);
+        return;
+      }
+      if (/(사랑해|사랑|좋아해)/.test(text)) {
+        speak('나도 너를 정말 사랑해! 뿌듯뿌듯.');
+        return;
+      }
+      if (/(고마워|고맙|감사|땡큐)/.test(text)) {
+        speak('천만에! 언제든지 도와줄게.');
+        return;
+      }
+      const animal = [
+        { re: /(멍멍|강아지|왈왈)/, reply: '멍멍! 멍멍! 같이 놀자 멍!' },
+        { re: /(야옹|고양이)/, reply: '야옹! 나는 귀여운 고양이야.' },
+        { re: /(음메|송아지)/, reply: '음메! 음메!' },
+        { re: /(꿀꿀|돼지)/, reply: '꿀꿀! 꿀꿀!' },
+        { re: /(꽥꽥|오리)/, reply: '꽥꽥! 꽥꽥!' },
+      ].find(a => a.re.test(text));
+      if (animal) {
+        if (state.connected) playSound(0x01);
+        speak(animal.reply);
+        return;
+      }
+      speak("음, 무슨 말인지 잘 모르겠어. '상어가족 틀어줘', '앞으로 가', '빨간 눈'처럼 말해 줘!");
+    }
+
+    // ---- optional OpenAI free talk with tool calling ----
+    const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
+    const LS_KEY = 'albert_openai_key';
+    const LS_MODEL = 'albert_openai_model';
+    const SYSTEM_PROMPT = '너는 가족 로봇 알버트 AI야. 아이와 가족에게 친근하고 밝은 한국어로 짧고 쉽게(보통 1~2문장) 말해. 이모지는 쓰지 마. 필요할 때만 도구(play_song, drive, set_eyes, play_sound)를 호출해 동요 재생·주행·눈 색·효과음을 실행해. 알버트가 BLE로 연결되지 않았으면 움직이거나 눈·소리를 바꿀 수 없다고 부드럽게 안내하고, 동요 재생과 대화는 계속 도와줘. 개인정보를 묻거나 저장하지 말고, 아이에게 안전하고 다정하게 대답해.';
+    const AI_TOOLS = [
+      { type: 'function', function: {
+        name: 'play_song',
+        description: '유튜브 동요를 재생한다. BLE 연결 없이도 동작한다.',
+        parameters: { type: 'object', properties: { song_key: { type: 'string', enum: ['shark','bear','star','butterfly','tomato','mix'], description: 'shark=상어가족, bear=곰세마리, star=작은별, butterfly=나비야, tomato=멋쟁이토마토, mix=동요연속듣기' } }, required: ['song_key'] }
+      } },
+      { type: 'function', function: {
+        name: 'drive',
+        description: '알버트를 움직이거나 멈추거나 춤추게 한다. BLE 연결이 필요하다.',
+        parameters: { type: 'object', properties: { direction: { type: 'string', enum: ['fwd','back','left','right','stop','dance'], description: 'fwd=앞으로, back=뒤로, left=왼쪽, right=오른쪽, stop=정지, dance=춤추기' }, seconds: { type: 'number', description: '움직일 시간(초). 0.2~8, 기본 1.2' } }, required: ['direction'] }
+      } },
+      { type: 'function', function: {
+        name: 'set_eyes',
+        description: '알버트 눈 LED 색을 바꾼다. BLE 연결이 필요하다.',
+        parameters: { type: 'object', properties: { color: { type: 'string', enum: ['red','blue','green','yellow','pink','rainbow','off'], description: 'red=빨간, blue=파란, green=초록, yellow=노란, pink=분홍, rainbow=무지개, off=끄기' } }, required: ['color'] }
+      } },
+      { type: 'function', function: {
+        name: 'play_sound',
+        description: '알버트 효과음을 재생한다. BLE 연결이 필요하다.',
+        parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['beep','random_beep','siren','engine','robot'], description: 'beep=삐, random_beep=랜덤삐, siren=사이렌, engine=엔진, robot=로봇' } }, required: ['kind'] }
+      } },
+    ];
+    let aiHistory = [];
+    let openaiBusy = false;
+
+    function getStoredKey() {
+      try { return localStorage.getItem(LS_KEY) || ''; } catch (e) { return ''; }
+    }
+    function getStoredModel() {
+      try { return localStorage.getItem(LS_MODEL) || 'gpt-4o-mini'; } catch (e) { return 'gpt-4o-mini'; }
+    }
+
+    function updateOpenaiStatus() {
+      const has = !!getStoredKey();
+      $('openaiStatus').textContent = has
+        ? ('API 키 저장됨 · 모델 ' + getStoredModel() + ' · OpenAI 자유 대화 사용 중')
+        : '저장된 키 없음 · 무료 기본 규칙 대화 사용 중';
+      $('openaiKey').placeholder = has ? '저장된 키가 있어요 (바꾸려면 새 키 입력)' : 'sk-...';
+    }
+
+    function clearOpenaiKey() {
+      try { localStorage.removeItem(LS_KEY); } catch (e) {}
+      $('openaiKey').value = '';
+      aiHistory = [];
+      updateOpenaiStatus();
+      addBubble('sys', '저장된 OpenAI API 키를 지웠어요. 무료 기본 규칙 대화로 돌아갑니다.');
+    }
+
+    $('openaiSaveBtn').addEventListener('click', () => {
+      const v = $('openaiKey').value.trim();
+      if (!v) { addBubble('sys', '저장할 API 키를 입력해 주세요.'); return; }
+      if (!/^sk-/.test(v)) { addBubble('sys', 'OpenAI API 키는 보통 sk-로 시작해요. 확인 후 다시 저장해 주세요.'); return; }
+      try {
+        localStorage.setItem(LS_KEY, v);
+        localStorage.setItem(LS_MODEL, $('openaiModel').value);
+      } catch (e) {
+        addBubble('sys', '브라우저 저장소(localStorage)에 저장하지 못했어요: ' + e.message);
+        return;
+      }
+      $('openaiKey').value = '';
+      aiHistory = [];
+      updateOpenaiStatus();
+      addBubble('sys', 'OpenAI API 키를 이 브라우저에만 저장했어요. 이제 자유 대화를 사용할 수 있어요. (코드·서버·로그에는 저장하거나 출력하지 않아요)');
+    });
+    $('openaiModel').addEventListener('change', () => {
+      try { if (getStoredKey()) localStorage.setItem(LS_MODEL, $('openaiModel').value); } catch (e) {}
+      updateOpenaiStatus();
+    });
+    $('openaiClearBtn').addEventListener('click', clearOpenaiKey);
+
+    function executeTool(name, args) {
+      args = args || {};
+      if (name === 'play_song') {
+        const song = SONGS.find(s => s.key === args.song_key) || SONGS.find(s => s.key === 'mix');
+        switchTab('songs');
+        playSong(song);
+        return { ok: true, message: song.title + ' 재생을 시작했어요.' };
+      }
+      if (name === 'drive') {
+        const r = driveDirection(args.direction, args.seconds);
+        return r;
+      }
+      if (name === 'set_eyes') {
+        if (args.color === 'rainbow') {
+          if (!state.connected) return { ok: false, message: 'BLE 미연결: 알버트가 연결되지 않아 눈 색을 바꾸지 못해요.' };
+          runMoodEffect('rainbow');
+          return { ok: true, message: '무지개 눈을 켰어요.' };
+        }
+        if (!state.connected) return { ok: false, message: 'BLE 미연결: 알버트가 연결되지 않아 눈 색을 바꾸지 못해요.' };
+        const map = { red: [239,68,68], blue: [37,99,235], green: [34,197,94], yellow: [250,204,21], pink: [236,72,153], off: [0,0,0] };
+        const rgb = map[args.color] || map.blue;
+        setEyes(rgb, rgb, rgb);
+        return { ok: true, message: args.color + ' 눈으로 바꿨어요.' };
+      }
+      if (name === 'play_sound') {
+        if (!state.connected) return { ok: false, message: 'BLE 미연결: 알버트가 연결되지 않아 효과음을 재생하지 못해요.' };
+        const map = { beep: 0x01, random_beep: 0x05, siren: 0x10, engine: 0x20, robot: 0x30 };
+        playSound(map[args.kind] || 0x01);
+        return { ok: true, message: args.kind + ' 효과음을 재생했어요.' };
+      }
+      return { ok: false, message: '알 수 없는 도구예요: ' + name };
+    }
+
+    async function askOpenAI(text) {
+      const key = getStoredKey();
+      if (!key) { routeTalk(text); return; }
+      if (openaiBusy) {
+        addBubble('sys', '아직 대답을 생각하고 있어요. 잠깐만 기다려 주세요.');
+        return;
+      }
+      openaiBusy = true;
+      $('talkSendBtn').disabled = true;
+      const thinking = addBubble('sys', '알버트가 생각 중…');
+      try {
+        const model = getStoredModel();
+        const messages = [{ role: 'system', content: SYSTEM_PROMPT }]
+          .concat(aiHistory.slice(-12), [{ role: 'user', content: text }]);
+        let finalText = '';
+        for (let round = 0; round < 4; round++) {
+          const res = await fetch(OPENAI_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+            body: JSON.stringify({ model: model, messages: messages, tools: AI_TOOLS, tool_choice: 'auto', temperature: 0.7 }),
+          });
+          if (!res.ok) {
+            let detail = '';
+            try { const j = await res.json(); detail = (j && j.error && j.error.message) || ''; } catch (e) {}
+            throw new Error('HTTP ' + res.status + (detail ? ' · ' + String(detail).slice(0, 160) : ''));
+          }
+          const data = await res.json();
+          const msg = data && data.choices && data.choices[0] && data.choices[0].message;
+          if (!msg) throw new Error('응답 형식이 올바르지 않아요.');
+          if (msg.tool_calls && msg.tool_calls.length) {
+            messages.push({ role: 'assistant', content: msg.content || null, tool_calls: msg.tool_calls });
+            for (const tc of msg.tool_calls) {
+              let args = {};
+              try { args = JSON.parse(tc.function.arguments || '{}'); } catch (e) {}
+              const result = executeTool(tc.function.name, args);
+              log('AI 도구 호출: ' + tc.function.name + ' -> ' + (result.ok ? 'OK' : 'FAIL'));
+              messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(result) });
+            }
+            continue;
+          }
+          finalText = (msg.content || '').trim();
+          break;
+        }
+        if (!finalText) finalText = '음, 대답을 정리하지 못했어. 다시 한 번 말해 줄래?';
+        aiHistory.push({ role: 'user', content: text }, { role: 'assistant', content: finalText });
+        if (aiHistory.length > 24) aiHistory = aiHistory.slice(-24);
+        speak(finalText);
+      } catch (e) {
+        const em = (e && e.message) ? e.message : String(e);
+        let hint = '';
+        if (/Failed to fetch|NetworkError|Load failed/i.test(em)) hint = ' (네트워크 오류이거나 브라우저 CORS 차단일 수 있어요. 키를 지우고 기본 대화로도 쓸 수 있어요.)';
+        else if (/401/.test(em)) hint = ' (API 키가 올바르지 않은 것 같아요. 키 지우기를 눌러 다시 저장해 주세요.)';
+        else if (/429/.test(em)) hint = ' (사용 한도나 결제 잔액을 확인해 주세요.)';
+        else if (/403/.test(em)) hint = ' (이 모델에 접근 권한이 없거나 프로젝트 설정을 확인해야 해요. 키를 지우거나 다른 모델을 골라 주세요.)';
+        addBubbleWithClear('OpenAI 대화 실패: ' + em + hint + '\n이번 말은 기본 규칙 대화로 대신 처리할게요.');
+        log('OpenAI 오류: ' + em);
+        routeTalk(text);
+      } finally {
+        if (thinking && thinking.parentNode) thinking.parentNode.removeChild(thinking);
+        openaiBusy = false;
+        $('talkSendBtn').disabled = false;
+      }
+    }
+
+    function handleUserText(text) {
+      addBubble('user', text);
+      if (getStoredKey()) askOpenAI(text);
+      else routeTalk(text);
+    }
+
+    // init OpenAI settings UI
+    (function initOpenaiUi() {
+      const m = getStoredModel();
+      const sel = $('openaiModel');
+      if (sel && m && Array.prototype.some.call(sel.options, o => o.value === m)) sel.value = m;
+      updateOpenaiStatus();
+    })();
   </script>
 </body>
 </html>
